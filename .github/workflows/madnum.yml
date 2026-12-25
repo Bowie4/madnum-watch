@@ -1,0 +1,40 @@
+name: Madnum watch
+
+on:
+  schedule:
+    # Every 20 min, 08:00-23:40 Madrid in winter (cron is UTC).
+    - cron: "*/20 7-22 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: madnum
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: madnum-state-${{ github.run_id }}
+          restore-keys: madnum-state-
+
+      - name: Check Madnum
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          STATE_FILE: state/.madnum_state.json
+        run: |
+          mkdir -p state
+          python3 check_madnum.py
+
+      - name: Save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: madnum-state-${{ github.run_id }}
